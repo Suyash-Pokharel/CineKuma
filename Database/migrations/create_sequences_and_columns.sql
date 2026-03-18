@@ -1,0 +1,122 @@
+-- Migration: create sequences and ensure PASSWORD column exists
+-- Run with SQL*Plus or SQL Developer as a user with CREATE SEQUENCE / ALTER TABLE privileges.
+-- This script is idempotent: it checks USER_SEQUENCES and USER_TAB_COLUMNS before creating.
+
+SET SERVEROUTPUT ON
+
+-- Helper block template (replace TABLE_NAME, SEQ_NAME, ID_COL)
+-- It will create SEQ_NAME starting at (max(ID_COL) + 1) if sequence missing.
+
+DECLARE
+  v_cnt NUMBER := 0;
+  v_max NUMBER := 0;
+BEGIN
+  -- USERS
+  SELECT COUNT(*) INTO v_cnt FROM USER_SEQUENCES WHERE SEQUENCE_NAME = 'USERS_SEQ';
+  IF v_cnt = 0 THEN
+    BEGIN
+      EXECUTE IMMEDIATE 'SELECT NVL(MAX(TO_NUMBER(USER_ID)),0) FROM USERS' INTO v_max;
+    EXCEPTION WHEN OTHERS THEN
+      v_max := 0; -- if table missing or values non-numeric
+    END;
+    EXECUTE IMMEDIATE 'CREATE SEQUENCE USERS_SEQ START WITH ' || (v_max + 1) || ' INCREMENT BY 1 NOCACHE';
+    DBMS_OUTPUT.PUT_LINE('Created sequence USERS_SEQ starting at ' || (v_max + 1));
+  ELSE
+    DBMS_OUTPUT.PUT_LINE('Sequence USERS_SEQ already exists');
+  END IF;
+
+  -- MOVIES
+  SELECT COUNT(*) INTO v_cnt FROM USER_SEQUENCES WHERE SEQUENCE_NAME = 'MOVIES_SEQ';
+  IF v_cnt = 0 THEN
+    BEGIN
+      EXECUTE IMMEDIATE 'SELECT NVL(MAX(TO_NUMBER(MOVIE_ID)),0) FROM MOVIES' INTO v_max;
+    EXCEPTION WHEN OTHERS THEN
+      v_max := 0;
+    END;
+    EXECUTE IMMEDIATE 'CREATE SEQUENCE MOVIES_SEQ START WITH ' || (v_max + 1) || ' INCREMENT BY 1 NOCACHE';
+    DBMS_OUTPUT.PUT_LINE('Created sequence MOVIES_SEQ starting at ' || (v_max + 1));
+  ELSE
+    DBMS_OUTPUT.PUT_LINE('Sequence MOVIES_SEQ already exists');
+  END IF;
+
+  -- THEATERS
+  SELECT COUNT(*) INTO v_cnt FROM USER_SEQUENCES WHERE SEQUENCE_NAME = 'THEATERS_SEQ';
+  IF v_cnt = 0 THEN
+    BEGIN
+      EXECUTE IMMEDIATE 'SELECT NVL(MAX(TO_NUMBER(THEATER_ID)),0) FROM THEATERS' INTO v_max;
+    EXCEPTION WHEN OTHERS THEN
+      v_max := 0;
+    END;
+    EXECUTE IMMEDIATE 'CREATE SEQUENCE THEATERS_SEQ START WITH ' || (v_max + 1) || ' INCREMENT BY 1 NOCACHE';
+    DBMS_OUTPUT.PUT_LINE('Created sequence THEATERS_SEQ starting at ' || (v_max + 1));
+  ELSE
+    DBMS_OUTPUT.PUT_LINE('Sequence THEATERS_SEQ already exists');
+  END IF;
+
+  -- SHOWTIMES
+  SELECT COUNT(*) INTO v_cnt FROM USER_SEQUENCES WHERE SEQUENCE_NAME = 'SHOWTIMES_SEQ';
+  IF v_cnt = 0 THEN
+    BEGIN
+      EXECUTE IMMEDIATE 'SELECT NVL(MAX(TO_NUMBER(SHOWTIME_ID)),0) FROM SHOWTIMES' INTO v_max;
+    EXCEPTION WHEN OTHERS THEN
+      v_max := 0;
+    END;
+    EXECUTE IMMEDIATE 'CREATE SEQUENCE SHOWTIMES_SEQ START WITH ' || (v_max + 1) || ' INCREMENT BY 1 NOCACHE';
+    DBMS_OUTPUT.PUT_LINE('Created sequence SHOWTIMES_SEQ starting at ' || (v_max + 1));
+  ELSE
+    DBMS_OUTPUT.PUT_LINE('Sequence SHOWTIMES_SEQ already exists');
+  END IF;
+
+  -- TICKETS
+  SELECT COUNT(*) INTO v_cnt FROM USER_SEQUENCES WHERE SEQUENCE_NAME = 'TICKETS_SEQ';
+  IF v_cnt = 0 THEN
+    BEGIN
+      EXECUTE IMMEDIATE 'SELECT NVL(MAX(TO_NUMBER(TICKET_ID)),0) FROM TICKETS' INTO v_max;
+    EXCEPTION WHEN OTHERS THEN
+      v_max := 0;
+    END;
+    EXECUTE IMMEDIATE 'CREATE SEQUENCE TICKETS_SEQ START WITH ' || (v_max + 1) || ' INCREMENT BY 1 NOCACHE';
+    DBMS_OUTPUT.PUT_LINE('Created sequence TICKETS_SEQ starting at ' || (v_max + 1));
+  ELSE
+    DBMS_OUTPUT.PUT_LINE('Sequence TICKETS_SEQ already exists');
+  END IF;
+
+  -- Ensure PASSWORD column in USERS
+  SELECT COUNT(*) INTO v_cnt FROM USER_TAB_COLUMNS WHERE TABLE_NAME = 'USERS' AND COLUMN_NAME = 'PASSWORD';
+  IF v_cnt = 0 THEN
+    BEGIN
+      EXECUTE IMMEDIATE 'ALTER TABLE USERS ADD (PASSWORD VARCHAR2(200))';
+      DBMS_OUTPUT.PUT_LINE('Added PASSWORD column to USERS');
+    EXCEPTION WHEN OTHERS THEN
+      DBMS_OUTPUT.PUT_LINE('Could not add PASSWORD column to USERS: ' || SQLERRM);
+    END;
+  ELSE
+    DBMS_OUTPUT.PUT_LINE('PASSWORD column already exists on USERS');
+  END IF;
+
+  -- Ensure REGISTERED_DATE column in USERS (stores when the account was created)
+  SELECT COUNT(*) INTO v_cnt FROM USER_TAB_COLUMNS WHERE TABLE_NAME = 'USERS' AND COLUMN_NAME = 'REGISTERED_DATE';
+  IF v_cnt = 0 THEN
+    BEGIN
+      EXECUTE IMMEDIATE 'ALTER TABLE USERS ADD (REGISTERED_DATE DATE DEFAULT SYSDATE NOT NULL)';
+      DBMS_OUTPUT.PUT_LINE('Added REGISTERED_DATE column to USERS');
+    EXCEPTION WHEN OTHERS THEN
+      DBMS_OUTPUT.PUT_LINE('Could not add REGISTERED_DATE column to USERS: ' || SQLERRM);
+    END;
+  ELSE
+    BEGIN
+      -- If column already exists, enforce DEFAULT SYSDATE and NOT NULL
+      EXECUTE IMMEDIATE 'ALTER TABLE USERS MODIFY (REGISTERED_DATE DATE DEFAULT SYSDATE NOT NULL)';
+      DBMS_OUTPUT.PUT_LINE('REGISTERED_DATE column already exists on USERS; default/constraint ensured');
+    EXCEPTION WHEN OTHERS THEN
+      DBMS_OUTPUT.PUT_LINE('Could not alter REGISTERED_DATE column on USERS: ' || SQLERRM);
+    END;
+  END IF;
+
+EXCEPTION
+  WHEN OTHERS THEN
+    DBMS_OUTPUT.PUT_LINE('Migration error: ' || SQLERRM);
+END;
+/
+
+-- End of migration
